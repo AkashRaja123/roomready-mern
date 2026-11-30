@@ -20,8 +20,8 @@ async function nextId(propertyId) {
   return `AS${String(count + 1).padStart(3, '0')}`;
 }
 
-async function insert(assignment) {
-  await Assignment.create(assignment);
+async function insert(assignment, session) {
+  await Assignment.create([assignment], { session });
 }
 
 function byId(propertyId, assignmentId) {

@@ -21,11 +21,16 @@ function marginOf(readyAt, arrivalAt) {
   return arrivalAt ? Math.round((arrivalAt.getTime() - readyAt.getTime()) / 60000) : null;
 }
 
-function makeInspectionService({ inspections, assignments, rooms, clock, inTransaction }) {
+/**What the inspected event records: who inspected and the result; for a pass, the margin and the arrival.*/
+function inspectedData(inspectorId, result, { marginMinutes, arrivalAt }) {
+  return result === 'pass' ? { inspector: inspectorId, result, marginMinutes, arrivalAt }: { inspector: inspectorId, result };
+}
+
+function makeInspectionService({ inspections, assignments, rooms, events, clock, inTransaction }) {
 /**
    * Somebody other than the cleaner inspects a room waiting for inspection. In one transaction: the inspection is
-   * recorded, a pass stamps the stay ready with its margin before arrival, and the assignment is closed. A fail makes
-   * the room dirty again, for a new assignment.
+   * recorded, a pass stamps the stay ready with its margin before arrival, the assignment is closed, and the inspected
+   * event is written. A fail makes the room dirty again, for a new assignment.
  */
   async function inspect({ room: no, inspector: inspectorId, result }) {
     const { stay, assignment } = await waitingRoom({ rooms, assignments }, no);
@@ -41,6 +46,10 @@ function makeInspectionService({ inspections, assignments, rooms, clock, inTrans
       }, session);
       if (result === 'pass') await inspections.markReady(stay.stayId, { readyAt: inspectedAt, marginMinutes }, session);
       await assignments.stamp(assignment.assignmentId, { closedAt: inspectedAt }, session);
+      await events.record({
+        propertyId: PROPERTY,roomId: no,stayId: stay.stayId,assignmentId: assignment.assignmentId,kind: 'inspected',
+        at: inspectedAt,actorId: inspectorId,data: inspectedData(inspectorId, result, { marginMinutes, arrivalAt: stay.arrivalAt }),
+      }, session);
     });
     const cleaner = await rooms.housekeeper(PROPERTY, assignment.housekeeperId);
     const out = { inspectionId, room: no, cleanedBy: cleaner.name, inspectedBy: inspector.name, result };

@@ -19,9 +19,32 @@ function mustBe(state, wanted) {
   if (state !== wanted) throw new StepSkipped(state, NEEDS[state]);
 }
 
-function makeAssignmentService({ assignments, rooms, clock }) {
-  const repos = { rooms, assignments };
+/**The event of a step of this assignment, done by its housekeeper. */
+function eventOf(assignment, kind, at, data = {}) {
+  return {
+    propertyId: PROPERTY,roomId: assignment.roomId,stayId: assignment.stayId,assignmentId: assignment.assignmentId,
+    kind, at, actorId: assignment.housekeeperId, data,
+  };
+}
 
+/** Stamps the assignment and writes the step's event, in one transaction.*/
+function stampWithEvent({ assignments, events, inTransaction }, assignment, fields, event) {
+  return inTransaction(async (session) => {
+    await assignments.stamp(assignment.assignmentId, fields, session);
+    await events.record(event, session);
+  });
+}
+
+async function requireAssignment(assignments, id) {
+    const assignment = await assignments.byId(PROPERTY, id);
+    if (!assignment) throw new NoSuchAssignment(id);
+    return assignment;
+  }
+
+function makeAssignmentService({ assignments, rooms, events, clock, inTransaction }) {
+  const repos = { rooms, assignments };
+  const writers = { assignments, events, inTransaction };
+  
 /** A dirty room is given to a housekeeper; a room that already has an open assignment is refused, naming hers. */
   async function assign({ room: no, housekeeper: housekeeperId }) {
     const { stay, open, state } = await whereIs(repos, no);
@@ -31,32 +54,31 @@ function makeAssignmentService({ assignments, rooms, clock }) {
     mustBe(state, 'dirty');
     const assignedAt = wholeSecond(clock.now());
     const assignmentId = await assignments.nextId(PROPERTY);
-    await assignments.insert({ propertyId: PROPERTY, roomId: no, stayId: stay.stayId, assignmentId, housekeeperId, assignedAt });
+    const assignment = { propertyId: PROPERTY, roomId: no, stayId: stay.stayId, assignmentId, housekeeperId, assignedAt };
+    await inTransaction(async (session) => {
+    await assignments.insert(assignment, session);
+    await events.record(eventOf(assignment, 'assigned', assignedAt, { housekeeper: housekeeperId }), session);
+    });
     return { assignmentId, room: no, assignedTo: housekeeper.name, assignedAt: iso(assignedAt) };
-  }
-
-  async function requireAssignment(id) {
-    const assignment = await assignments.byId(PROPERTY, id);
-    if (!assignment) throw new NoSuchAssignment(id);
-    return assignment;
   }
 
   /** The housekeeper starts cleaning an assigned room. */
   async function start(id) {
-    const assignment = await requireAssignment(id);
+    const assignment = await requireAssignment(assignments, id);
     mustBe((await whereIs(repos, assignment.roomId)).state, 'assigned');
     const startedAt = wholeSecond(clock.now());
-    await assignments.stamp(id, { startedAt });
+    await stampWithEvent(writers, assignment, { startedAt }, eventOf(assignment, 'started', startedAt));
     return { assignmentId: id, startedAt: iso(startedAt) };
   }
 
   /** The clean is done: its duration (whole minutes, by the clock) is stored once, never recomputed. */
   async function finish(id) {
-    const assignment = await requireAssignment(id);
+    const assignment = await requireAssignment(assignments, id);
     mustBe((await whereIs(repos, assignment.roomId)).state, 'cleaning');
     const finishedAt = wholeSecond(clock.now());
     const cleanMinutes = Math.floor((finishedAt.getTime() - assignment.startedAt.getTime()) / 60000);
-    await assignments.stamp(id, { finishedAt, cleanMinutes });
+    await stampWithEvent(writers, assignment, { finishedAt, cleanMinutes },
+    eventOf(assignment, 'finished', finishedAt, { cleanMinutes }));
     return { assignmentId: id, finishedAt: iso(finishedAt), cleanMinutes };
   }
 
