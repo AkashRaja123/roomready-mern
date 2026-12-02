@@ -1,6 +1,8 @@
 'use strict';
 const express = require('express');
+const swaggerUi = require('swagger-ui-express');
 const { inTransaction } = require('./db');
+const { document } = require('./openapi');
 const roomRepository = require('./rooms/repository');
 const { makeRoomService } = require('./rooms/service');
 const { makeRoomRouter } = require('./rooms/router');
@@ -14,7 +16,7 @@ const { makeAssignmentService } = require('./assignments/service');
 const { makeAssignmentRouter } = require('./assignments/router');
 const { makeCheckoutService } = require('./checkouts/service');
 const { makeCheckoutRouter } = require('./checkouts/router');
-const { notFound, errorHandler } = require('./errors/middleware');
+const { makeLastRoute, errorHandler } = require('./errors/middleware');
 
 /**Builds the Express app. It never connects to the database and never listens: server.js and tests do that.*/
 function createApp({ settings, clock }) {
@@ -32,13 +34,15 @@ function createApp({ settings, clock }) {
   const checkouts = makeCheckoutService({
   checkouts: checkoutRepository, rooms: roomRepository, events: eventRepository, clock, inTransaction,
   });
-  app.use(express.json());
   app.use(makeRoomRouter(rooms));
+  app.use(express.json());
+  app.get('/openapi.json', (req, res) => res.json(document));
+  app.use('/docs', swaggerUi.serve, swaggerUi.setup(document));
   app.use(makeCheckoutRouter(checkouts));
   app.use(makeAssignmentRouter(assignments));
   app.use(makeInspectionRouter(inspections));
-  app.use(notFound);
   app.use(errorHandler);
+  app.use(makeLastRoute(document.paths));
   return app;
 }
 
