@@ -25,7 +25,7 @@ function createApp({ settings, clock }) {
     repository: roomRepository, assignments: assignmentRepository, events: eventRepository, clock,
   });
     const assignments = makeAssignmentService({
-    assignments: assignmentRepository, rooms: roomRepository, events: eventRepository, clock, inTransaction,
+    assignments: assignmentRepository, rooms: roomRepository, events: eventRepository, settings, clock, inTransaction,
   });
   const inspections = makeInspectionService({
     inspections: inspectionRepository, assignments: assignmentRepository, rooms: roomRepository, events: eventRepository, clock, inTransaction,

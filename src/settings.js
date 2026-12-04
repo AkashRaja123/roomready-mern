@@ -12,6 +12,9 @@ function loadSettings() {
     host: env.HOST || '127.0.0.1',
     port: Number(env.PORT || 8080),
     seedDir: env.SEED_DIR || path.join(__dirname,'..','seed'),
+    inspectionRequiredFor: (env.INSPECTION_REQUIRED_FOR || 'Standard,Deluxe,Suite').split(',').map((t) => t.trim())
+      .filter(Boolean),
+    stallAfterMinutes: Number(env.STALL_AFTER_MINUTES || 60),
   });
 }
 

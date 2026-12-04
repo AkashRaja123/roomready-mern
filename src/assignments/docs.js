@@ -8,6 +8,15 @@ const stepSkipped = (state, needs, p) => refusal('The room is not at this step',
   problem(409, '/errors/step-skipped', 'Step skipped', `The room is ${state}; first it needs: ${needs}`, p, { state, needs }));
 
 const paths = {
+  '/settings': {
+    get: {
+      tags: ['assignments'],
+      summary: 'The live settings that steer the sequence (read-only)',
+      responses: {
+        200: ok('The settings', { inspectionRequiredFor: ['Standard', 'Deluxe', 'Suite'], stallAfterMinutes: 60 }),
+      },
+    },
+  },
   '/assignments': {
     post: {
       tags: ['assignments'],
@@ -43,7 +52,7 @@ const paths = {
   '/assignments/{assignmentId}/finish': {
     post: {
       tags: ['assignments'],
-      summary: 'The clean is done: its minutes are stored and the room waits for inspection',
+      summary: 'The clean is done: its minutes are stored; the room waits for inspection, or is ready if its type needs none',
       parameters: [assignmentId],
       responses: {
         200: ok('Finished', { assignmentId: 'AS001', finishedAt: '2026-09-28T11:31:00Z', cleanMinutes: 36 }),

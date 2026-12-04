@@ -23,6 +23,10 @@ function makeAssignmentRouter(service) {
     res.json(await service.finish(req.params.assignmentId));
   });
 
+  router.get('/settings', (req, res) => {
+    res.json(service.currentSettings());
+  });
+
   return router;
 }
 

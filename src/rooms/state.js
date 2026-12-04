@@ -25,4 +25,9 @@ function since(state, assignment) {
   return assignment && STARTS_AT[state] ? assignment[STARTS_AT[state]] : null;
 }
 
-module.exports = { stateOf, NEEDS, since };
+/** Whole minutes from ready to the guest's arrival (negative when late); null when no arrival is known. */
+function marginOf(readyAt, arrivalAt) {
+  return arrivalAt ? Math.round((arrivalAt.getTime() - readyAt.getTime()) / 60000) : null;
+}
+
+module.exports = { stateOf, NEEDS, since, marginOf };

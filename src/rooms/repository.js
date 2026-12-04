@@ -68,6 +68,11 @@ function currentStay(propertyId, roomId) {
   return Stay.findOne({ propertyId, roomId }).sort({ checkedInAt: -1 }).lean();
 }
 
+/** The room is ready for the next guest: when, and how many minutes before the arrival (stored, never recomputed). */
+async function markReady(stayId, { readyAt, marginMinutes }, session) {
+  await Stay.updateOne({ stayId },{ $set: { readyAt, marginMinutes } },{ session });
+}
+
 /** The current stay of each of these rooms (the latest by check-in), keyed by room number. */
 async function currentStays(propertyId, roomNos) {
   const stays = await Stay.find({ propertyId, roomId: { $in: roomNos } }).sort({ checkedInAt: 1 }).lean();
@@ -75,6 +80,6 @@ async function currentStays(propertyId, roomNos) {
 }
 
 module.exports = {
-  Stay, propertyExists, addProperty, roomsOf, room, housekeeper, housekeepersOf, currentStay, currentStays,
+  Stay, propertyExists, addProperty, roomsOf, room, housekeeper, housekeepersOf, currentStay, currentStays, markReady,
 };
 

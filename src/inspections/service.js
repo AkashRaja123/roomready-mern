@@ -1,6 +1,6 @@
 'use strict';
 const { NoSuchRoom, NoSuchHousekeeper, StepSkipped, SelfInspection } = require('../errors');
-const { stateOf, NEEDS } = require('../rooms/state');
+const { stateOf, NEEDS, marginOf } = require('../rooms/state');
 const { wholeSecond, iso } = require('../time');
 
 const PROPERTY = 'harbour-view';
@@ -14,11 +14,6 @@ async function waitingRoom({ rooms, assignments }, no) {
   const state = stateOf(room, stay, open);
   if (state !== 'toinspect') throw new StepSkipped(state, NEEDS[state]);
   return { stay, assignment: open };
-}
-
-/** Whole minutes from ready to the guest's arrival (negative when late); null when no arrival is known. */
-function marginOf(readyAt, arrivalAt) {
-  return arrivalAt ? Math.round((arrivalAt.getTime() - readyAt.getTime()) / 60000) : null;
 }
 
 /**What the inspected event records: who inspected and the result; for a pass, the margin and the arrival.*/
@@ -44,7 +39,7 @@ function makeInspectionService({ inspections, assignments, rooms, events, clock,
     await inspections.insert({
       propertyId: PROPERTY, roomId: no, assignmentId: assignment.assignmentId, inspectionId, inspectorId, result, inspectedAt,
       }, session);
-      if (result === 'pass') await inspections.markReady(stay.stayId, { readyAt: inspectedAt, marginMinutes }, session);
+      if (result === 'pass') await rooms.markReady(stay.stayId, { readyAt: inspectedAt, marginMinutes }, session);
       await assignments.stamp(assignment.assignmentId, { closedAt: inspectedAt }, session);
       await events.record({
         propertyId: PROPERTY,roomId: no,stayId: stay.stayId,assignmentId: assignment.assignmentId,kind: 'inspected',

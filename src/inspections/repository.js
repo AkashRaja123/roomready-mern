@@ -1,6 +1,5 @@
 'use strict';
 const mongoose = require('mongoose');
-const { Stay } = require('../rooms/repository');
 
 const Inspection = mongoose.model('Inspection', new mongoose.Schema({
   propertyId: { type: String, required: true },
@@ -22,9 +21,4 @@ async function insert(inspection, session) {
   await Inspection.create([inspection], { session });
 }
 
-/** The room is ready for the next guest: when, and how many minutes before the arrival (stored, never recomputed). */
-async function markReady(stayId, { readyAt, marginMinutes }, session) {
-  await Stay.updateOne({ stayId },{ $set: { readyAt, marginMinutes } },{ session });
-}
-
-module.exports = { nextId, insert, markReady };
+module.exports = { nextId, insert };
