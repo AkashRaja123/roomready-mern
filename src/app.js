@@ -1,7 +1,7 @@
 'use strict';
 const express = require('express');
 const swaggerUi = require('swagger-ui-express');
-const { inTransaction } = require('./db');
+const db = require('./db');
 const { document } = require('./openapi');
 const roomRepository = require('./rooms/repository');
 const { makeRoomService } = require('./rooms/service');
@@ -17,10 +17,12 @@ const { makeAssignmentRouter } = require('./assignments/router');
 const { makeCheckoutService } = require('./checkouts/service');
 const { makeCheckoutRouter } = require('./checkouts/router');
 const { makeLastRoute, errorHandler } = require('./errors/middleware');
+const { Unavailable } = require('./errors');
 
 /**Builds the Express app. It never connects to the database and never listens: server.js and tests do that.*/
 function createApp({ settings, clock }) {
   const app = express();
+  const { inTransaction } = db;
   const rooms = makeRoomService({
     repository: roomRepository, assignments: assignmentRepository, events: eventRepository, clock,
   });
@@ -42,6 +44,13 @@ function createApp({ settings, clock }) {
   app.use(makeAssignmentRouter(assignments));
   app.use(makeInspectionRouter(inspections));
   app.use(errorHandler);
+  // Up only while the database answers: a container check can trust it.
+  app.get('/healthz', async (req, res) => {
+    await db.ping().catch(() => {
+      throw new Unavailable();
+    });
+    res.json({ status: 'ok' });
+  });
   app.use(makeLastRoute(document.paths));
   return app;
 }

@@ -87,7 +87,13 @@ class SelfInspection extends DomainError {
   }
 }
 
+class Unavailable extends DomainError {
+  constructor() {
+    super(503, '/errors/unavailable', 'Unavailable', 'The database cannot be reached');
+  }
+}
+
 module.exports = {
   DomainError, ValidationError, NoSuchProperty, NoSuchRoom, RoomNotOccupied, NoSuchHousekeeper, NoSuchAssignment,
-  StepSkipped, AlreadyAssigned, SelfInspection,
+  StepSkipped, AlreadyAssigned, SelfInspection, Unavailable,
 };
