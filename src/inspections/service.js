@@ -2,6 +2,7 @@
 const { NoSuchRoom, NoSuchHousekeeper, StepSkipped, SelfInspection } = require('../errors');
 const { stateOf, NEEDS, marginOf } = require('../rooms/state');
 const { wholeSecond, iso } = require('../time');
+const log = require('../log');
 
 const PROPERTY = 'harbour-view';
 
@@ -46,6 +47,8 @@ function makeInspectionService({ inspections, assignments, rooms, events, clock,
         at: inspectedAt,actorId: inspectorId,data: inspectedData(inspectorId, result, { marginMinutes, arrivalAt: stay.arrivalAt }),
       }, session);
     });
+    log.event('inspected', inspectionId);
+    
     const cleaner = await rooms.housekeeper(PROPERTY, assignment.housekeeperId);
     const out = { inspectionId, room: no, cleanedBy: cleaner.name, inspectedBy: inspector.name, result };
     if (result === 'fail') return { ...out, state: 'dirty' };

@@ -1,6 +1,7 @@
 'use strict';
 const { NoSuchRoom, RoomNotOccupied, ValidationError } = require('../errors');
 const { wholeSecond, iso } = require('../time');
+const log = require('../log');
 
 const PROPERTY = 'harbour-view';
 /** Nobody logs in: a checkout is made by the front desk. */
@@ -32,6 +33,8 @@ function makeCheckoutService({ checkouts, rooms, events, clock, inTransaction })
     propertyId: PROPERTY, roomId: no, stayId: stay.stayId, kind: 'checked_out', at: checkedOutAt, actorId: FRONT_DESK,
     }, session);
     });
+    log.event('checked_out', stay.stayId);
+
     return { stayId: stay.stayId, room: no, checkedOutAt: iso(checkedOutAt), state: 'dirty' };
   }
 

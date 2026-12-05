@@ -2,6 +2,7 @@
 const express = require('express');
 const swaggerUi = require('swagger-ui-express');
 const db = require('./db');
+const log = require('./log');
 const { document } = require('./openapi');
 const roomRepository = require('./rooms/repository');
 const { makeRoomService } = require('./rooms/service');
@@ -22,6 +23,8 @@ const { Unavailable } = require('./errors');
 /**Builds the Express app. It never connects to the database and never listens: server.js and tests do that.*/
 function createApp({ settings, clock }) {
   const app = express();
+  app.use(log.requests);
+  app.use(express.json());
   const { inTransaction } = db;
   const rooms = makeRoomService({
     repository: roomRepository, assignments: assignmentRepository, events: eventRepository, clock,
@@ -37,7 +40,6 @@ function createApp({ settings, clock }) {
   checkouts: checkoutRepository, rooms: roomRepository, events: eventRepository, clock, inTransaction,
   });
   app.use(makeRoomRouter(rooms));
-  app.use(express.json());
   app.get('/openapi.json', (req, res) => res.json(document));
   app.use('/docs', swaggerUi.serve, swaggerUi.setup(document));
   app.use(makeCheckoutRouter(checkouts));

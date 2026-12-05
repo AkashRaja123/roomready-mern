@@ -2,6 +2,7 @@
 const { NoSuchRoom, NoSuchHousekeeper, NoSuchAssignment, StepSkipped, AlreadyAssigned } = require('../errors');
 const { stateOf, NEEDS, marginOf } = require('../rooms/state');
 const { wholeSecond, iso } = require('../time');
+const log = require('../log');
 
 const PROPERTY = 'harbour-view';
 
@@ -70,19 +71,21 @@ async function requireAssignment(assignments, id) {
     await assignments.insert(assignment, session);
     await events.record(eventOf(assignment, 'assigned', assignedAt, { housekeeper: housekeeperId }), session);
     });
+    log.event('assigned', assignmentId);
+
     return { assignmentId, room: no, assignedTo: housekeeper.name, assignedAt: iso(assignedAt) };
   }
 
 function makeAssignmentService({ assignments, rooms, events,settings,  clock, inTransaction }) {
   const repos = { rooms, assignments };
   const writers = { assignments, rooms, events, inTransaction };
-
   /** The housekeeper starts cleaning an assigned room. */
   async function start(id) {
     const assignment = await requireAssignment(assignments, id);
     mustBe((await whereIs(repos, assignment.roomId)).state, 'assigned');
     const startedAt = wholeSecond(clock.now());
     await stampWithEvent(writers, assignment, { startedAt }, eventOf(assignment, 'started', startedAt));
+    log.event('started', id);
     return { assignmentId: id, startedAt: iso(startedAt) };
   }
 
@@ -102,6 +105,8 @@ function makeAssignmentService({ assignments, rooms, events,settings,  clock, in
     } else {
       await finishReady(writers, assignment, stay, { finishedAt, cleanMinutes });
     }
+    log.event('finished', id);
+
     return { assignmentId: id, finishedAt: iso(finishedAt), cleanMinutes };
   }
 
